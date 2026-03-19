@@ -91,6 +91,10 @@ syscall_context::syscall_context()
 	spdlog::cfg::load_env_levels();
 #ifdef BPFTIME_ENABLE_CUDA_ATTACH
 	SPDLOG_INFO("Initializing CUDA at syscall-server side");
+	// Initialize bpftime first before CUDA init to ensure syscalls
+	// during CUDA init are properly handled by bpftime instead of
+	// being forwarded to kernel
+	try_startup();
 	initializing_cuda = true;
 	if (auto err = cuInit(0); err != CUDA_SUCCESS) {
 		SPDLOG_ERROR(
