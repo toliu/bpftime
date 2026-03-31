@@ -130,6 +130,7 @@ int nv_attach_impl::create_attach_with_ebpf_callback(
 		nv_attach_entry entry;
 		entry.instuctions = data.instructions;
 		entry.kernels = data.func_names;
+		entry.is_all_mode = data.is_all_mode;
 		entry.program_name = data.program_name;
 		entry.config = matched;
 
@@ -605,8 +606,18 @@ nv_attach_impl::hack_fatbin(std::map<std::string, std::string> all_ptx)
 			SPDLOG_INFO("Patching PTX: {}", file_name);
 			bool should_add_trampoline = false;
 			for (const auto &[_, hook_entry] : this->hook_entries) {
-				const auto &kernels = hook_entry.kernels;
-				for (const auto &kernel : kernels) {
+				// Determine which kernels to patch
+				std::vector<std::string> kernels_to_patch;
+				if (hook_entry.is_all_mode) {
+					// For kprobe/all mode, extract all kernel names from PTX
+					kernels_to_patch = attach::extract_all_kernel_names(original_ptx);
+					SPDLOG_INFO("kprobe/all mode: patching {} kernels in {}",
+						    kernels_to_patch.size(), file_name);
+				} else {
+					kernels_to_patch = hook_entry.kernels;
+				}
+
+				for (const auto &kernel : kernels_to_patch) {
 					std::vector<uint64_t> ebpf_inst_words;
 					ebpf_inst_words.assign(
 						(uint64_t *)(uintptr_t)hook_entry

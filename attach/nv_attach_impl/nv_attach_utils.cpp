@@ -7,6 +7,8 @@
 #include <sstream>
 #include <cstdlib>
 #include <cuda.h>
+#include <regex>
+#include <vector>
 namespace bpftime
 {
 namespace attach
@@ -159,6 +161,27 @@ std::string get_gpu_sm_arch()
 	}
 
 	return sm_arch;
+}
+
+std::vector<std::string> extract_all_kernel_names(const std::string &ptx)
+{
+	std::vector<std::string> kernels;
+	// Match both .visible .entry and .entry declarations
+	std::regex kernel_entry_regex(
+		R"((\.visible\s+)?\.entry\s+([a-zA-Z_][a-zA-Z0-9_@$.]*)\s*(\(|;|\{))");
+	std::smatch m;
+	std::string::const_iterator search_start(ptx.cbegin());
+	while (std::regex_search(search_start, ptx.cend(), m, kernel_entry_regex)) {
+		std::string kernel_name = m[2];
+		// Avoid duplicates
+		if (std::find(kernels.begin(), kernels.end(), kernel_name) ==
+		    kernels.end()) {
+			kernels.push_back(kernel_name);
+		}
+		search_start = m.suffix().first;
+	}
+	SPDLOG_DEBUG("Extracted {} kernel names from PTX", kernels.size());
+	return kernels;
 }
 
 } // namespace attach

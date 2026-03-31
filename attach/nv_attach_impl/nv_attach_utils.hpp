@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <dlfcn.h>
 #include <string>
+#include <vector>
 namespace bpftime
 {
 namespace attach
@@ -53,6 +54,15 @@ std::string rewrite_ptx_target(std::string ptx, const std::string &sm_arch);
  * @return std::string SM architecture string (e.g., "sm_86", "sm_120")
  */
 std::string get_gpu_sm_arch();
+
+/**
+ * @brief Extract all kernel/entry function names from PTX code.
+ * This is used for kprobe/all mode to patch all CUDA functions.
+ *
+ * @param ptx The PTX code to parse
+ * @return std::vector<std::string> List of kernel names found
+ */
+std::vector<std::string> extract_all_kernel_names(const std::string &ptx);
 
 } // namespace attach
 } // namespace bpftime

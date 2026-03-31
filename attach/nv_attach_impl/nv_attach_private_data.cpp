@@ -11,6 +11,9 @@ std::string nv_attach_private_data::to_string() const
 {
 	std::ostringstream oss{};
 	oss << "nv_attach_private_data: ";
+	if (is_all_mode) {
+		oss << "is_all_mode=true ";
+	}
 	if (std::holds_alternative<uintptr_t>(code_addr_or_func_name))
 		oss << "code_addr=" << std::hex
 		    << std::get<uintptr_t>(code_addr_or_func_name) << " ";
@@ -34,6 +37,14 @@ std::string nv_attach_private_data::to_string() const
 int nv_attach_private_data::initialize_from_string(const std::string_view &sv)
 {
 	std::string input{ sv };
+
+	// Check for "all" mode (kprobe/all)
+	if (input == "all") {
+		is_all_mode = true;
+		code_addr_or_func_name = input;
+		return 0;
+	}
+
 	std::stringstream ss(input);
 	std::string item;
 	while (std::getline(ss, item, ',')) {

@@ -14,6 +14,8 @@ struct nv_attach_private_data final : public attach_private_data {
 	std::variant<uintptr_t, std::string> code_addr_or_func_name;
 	// Names of kernels to be patched when multi-stream is used
 	std::vector<std::string> func_names;
+	// When true, indicates SEC was "kprobe/all" - hook all CUDA functions
+	bool is_all_mode = false;
 	uintptr_t comm_shared_mem = 0;
 	std::vector<MapBasicInfo> map_basic_info;
 	std::vector<ebpf_inst> instructions;

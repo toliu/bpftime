@@ -72,6 +72,8 @@ struct nv_attach_entry {
 	std::vector<ebpf_inst> instuctions;
 	// Kernels to be patched for this attach entry
 	std::vector<std::string> kernels;
+	// When true, indicates SEC was "kprobe/all" - hook all CUDA functions
+	bool is_all_mode = false;
 	// program name for this attach entry
 	std::string program_name;
 	// pass-based execution fields
