@@ -11,7 +11,14 @@
 #include <stdlib.h>
 #include "./.output/cuda_probe.skel.h"
 #include <inttypes.h>
+#include <errno.h>
+#include <string.h>
 #define warn(...) fprintf(stderr, __VA_ARGS__)
+
+typedef struct {
+	uint64_t enter;
+	uint64_t exit;
+} event_t;
 
 static int libbpf_print_fn(enum libbpf_print_level level, const char *format,
 			   va_list args)
@@ -28,44 +35,55 @@ static void sig_handler(int sig)
 
 static int print_stat(struct cuda_probe_bpf *obj)
 {
-	time_t t;
-	struct tm *tm;
-	char ts[16];
-	uint32_t key, *prev_key = NULL;
-	uint64_t value;
-	int err = 0;
-	int fd = bpf_map__fd(obj->maps.call_count);
+	struct timespec ts = {};
+	uint64_t now = 0;
+	const uint64_t second = 1000000000ULL;
+	const uint64_t timeout = second * 2;
+	if (timespec_get(&ts, TIME_UTC) == TIME_UTC)
+		now = (uint64_t)ts.tv_sec * second + (uint64_t)ts.tv_nsec;
 
-	time(&t);
-	tm = localtime(&t);
-	strftime(ts, sizeof(ts), "%H:%M:%S", tm);
+	int fd = bpf_map__fd(obj->maps.event_map);
+	uint64_t key = 0, next_key = 0;
+	event_t evt = {};
 
-	printf("%-9s\n", ts);
+	uint64_t to_delete_keys[1024];
+	int to_delete_count = 0;
 
-	while (1) {
-		err = bpf_map_get_next_key(fd, prev_key, &key);
-		if (err) {
-			if (errno == ENOENT) {
-				err = 0;
-				break;
+	errno = 0;
+	while (bpf_map_get_next_key(fd, key ? &key : NULL, &next_key) == 0) {
+		if (bpf_map_lookup_elem(fd, &next_key, &evt) == 0) {
+			if (evt.exit != 0 && now > evt.exit &&
+			    now - evt.exit >= timeout &&
+			    to_delete_count <
+				    (int)(sizeof(to_delete_keys) /
+					  sizeof(to_delete_keys[0]))) {
+				to_delete_keys[to_delete_count++] = next_key;
+
+				printf("call_id(%lu), enter(%lu), exit(%lu), duration(%luus)\n",
+				       next_key, evt.enter, evt.exit,
+				       evt.exit - evt.enter);
 			}
-			warn("bpf_map_get_next_key failed: %s\n",
-			     strerror(errno));
-			return err;
+		} else {
+			warn("bpf_map_lookup_elem failed for key=%" PRIu64
+			     ": %s\n",
+			     next_key, strerror(errno));
 		}
-		err = bpf_map_lookup_elem(fd, &key, &value);
-		if (err) {
-			warn("bpf_map_lookup_elem failed: %s\n",
-			     strerror(errno));
-			return err;
-		}
-		printf("	pid=%-5" PRIu32 " ", key);
-		printf("	calls: %" PRIu64 "\n", value);
+		key = next_key;
+	}
+	if (!key && errno != 0 && errno != ENOENT) {
+		warn("bpf_map_get_next_key failed: %s\n", strerror(errno));
+		return -1;
+	}
 
-		prev_key = &key;
+	for (int i = 0; i < to_delete_count; i++) {
+		if (bpf_map_delete_elem(fd, &to_delete_keys[i]) != 0) {
+			warn("bpf_map_delete_elem failed for key=%" PRIu64
+			     ": %s\n",
+			     to_delete_keys[i], strerror(errno));
+		}
 	}
 	fflush(stdout);
-	return err;
+	return 0;
 }
 
 int main(int argc, char **argv)

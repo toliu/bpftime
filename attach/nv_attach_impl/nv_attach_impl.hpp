@@ -26,6 +26,7 @@
 #include <tuple>
 #include <variant>
 #include <vector>
+#include <atomic>
 
 namespace bpftime
 {
@@ -163,6 +164,7 @@ class nv_attach_impl final : public base_attach_impl {
 	std::map<void *, fatbin_record *> symbol_address_to_fatbin;
 	uintptr_t shared_mem_ptr;
 	std::optional<std::vector<MapBasicInfo>> map_basic_info;
+	std::atomic<uint64_t> launch_call_id_seq{ 0 };
 	void *ptx_compiler_dl_handle = nullptr;
 	nv_attach_impl_ptx_compiler_handler ptx_compiler;
 	/// SHA256 of ELF -> PTX module

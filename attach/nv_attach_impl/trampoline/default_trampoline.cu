@@ -77,6 +77,7 @@ struct CommSharedMem {
 	int flag2;
 	int occupy_flag;
 	int request_id;
+	uint64_t current_call_id;
 	long map_id;
 	HelperCallRequest req;
 	HelperCallResponse resp;
@@ -512,6 +513,13 @@ _bpf_helper_ext_0511(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t)
     uint32_t lane_id;
     asm volatile("mov.u32 %0, %%laneid;" : "=r"(lane_id));
     return (uint64_t)lane_id;
+}
+
+extern "C" __noinline__ __device__ uint64_t
+_bpf_helper_ext_0513(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t)
+{
+	CommSharedMem *global_data = (CommSharedMem *)constData;
+	return global_data->current_call_id;
 }
 
 extern "C" __global__ void bpf_main(void *mem, size_t sz)

@@ -15,6 +15,7 @@
 #include <memory>
 #include <optional>
 #include <vector>
+#include <atomic>
 #include "nv_attach_impl.hpp"
 #include <stdexcept>
 using namespace bpftime;
@@ -72,6 +73,24 @@ using cuda_memcpy_from_symbol_fn_t = decltype(&cudaMemcpyFromSymbol);
 using cuda_launch_kernel_fn_t = cudaError_t (*)(const void *, dim3, dim3,
 						void **, size_t, cudaStream_t);
 
+struct cuda_comm_header_for_call_id {
+	int flag1;
+	int flag2;
+	int occupy_flag;
+	int request_id;
+	uint64_t current_call_id;
+};
+
+static inline void nv_attach_prepare_kernel_call_id(nv_attach_impl *impl)
+{
+	if (impl == nullptr || impl->shared_mem_ptr == 0)
+		return;
+	auto *header = reinterpret_cast<cuda_comm_header_for_call_id *>(
+		impl->shared_mem_ptr);
+	header->current_call_id =
+		impl->launch_call_id_seq.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
 static bool cuda_graph_stream_is_capturing(cudaStream_t stream)
 {
 	cudaStreamCaptureStatus status = cudaStreamCaptureStatusNone;
@@ -97,6 +116,7 @@ cuda_launch_kernel_common(nv_attach_impl *impl, void *original_fn_ptr,
 		SPDLOG_ERROR("Original cudaLaunchKernel function is null");
 		return cudaErrorUnknown;
 	}
+	nv_attach_prepare_kernel_call_id(impl);
 	if (cuda_graph_stream_is_capturing(stream))
 		return original(func, grid_dim, block_dim, args, shared_mem,
 				stream);

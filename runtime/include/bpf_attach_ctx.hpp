@@ -95,6 +95,7 @@ struct CommSharedMem {
 	int flag2;
 	int occupy_flag;
 	int request_id;
+	uint64_t current_call_id;
 	long map_id;
 	HelperCallRequest req;
 	HelperCallResponse resp;
